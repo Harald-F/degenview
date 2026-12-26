@@ -117,12 +117,14 @@ pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
                         ui.spacing_mut().item_spacing = Vec2::ZERO;
                         header(ui, build);
                         ui.add_space(20.0);
-                        outcome.quit = update_status_card(ui, updates, &mut outcome.channel);
-                        if updates.channel() == Channel::ReleaseCandidate {
-                            ui.add_space(10.0);
-                            channel_warning(ui);
+                        if updates.enabled() {
+                            outcome.quit = update_status_card(ui, updates, &mut outcome.channel);
+                            if updates.channel() == Channel::ReleaseCandidate {
+                                ui.add_space(10.0);
+                                channel_warning(ui);
+                            }
+                            ui.add_space(24.0);
                         }
-                        ui.add_space(24.0);
                         group(ui, |ui| {
                             row(
                                 ui,

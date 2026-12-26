@@ -5,7 +5,7 @@
 //! stateful bridge that runs them on `work_queue::UPDATES`, remembers the outcome, and exposes it
 //! as a plain `UpdateView` both UIs draw. Nothing here is persisted: a launch starts unchecked.
 
-use crate::build_info::VERSION;
+use crate::build_info::{LOOKS_FOR_UPDATES, VERSION};
 use crate::i18n::tr;
 use crate::model::changelog::ReleaseNotes;
 use crate::service::update::check::{self, Channel, Release, UpdateOutcome};
@@ -58,6 +58,8 @@ enum Install {
 }
 
 struct State {
+    /// Whether this host ever asks for a release (`build_info::LOOKS_FOR_UPDATES`).
+    enabled: bool,
     /// Which releases checks offer.
     channel: Channel,
     /// The newest answer GitHub gave, and when it came back.
@@ -183,7 +185,11 @@ impl UpdateHost {
             Err(pending_target().to_owned()),
             Channel::of_version(VERSION),
         );
-        host.lock().target_pending = true;
+        {
+            let mut state = host.lock();
+            state.enabled = LOOKS_FOR_UPDATES;
+            state.target_pending = true;
+        }
         host
     }
 
@@ -205,6 +211,7 @@ impl UpdateHost {
     fn with_target(target: Result<PathBuf, String>, channel: Channel) -> Self {
         Self {
             shared: Arc::new(Mutex::new(State {
+                enabled: true,
                 channel,
                 last: None,
                 checking: false,
@@ -334,6 +341,11 @@ impl UpdateHost {
         }
     }
 
+    /// False when this build never looks for releases, so no page should offer it.
+    pub fn enabled(&self) -> bool {
+        self.lock().enabled
+    }
+
     pub fn channel(&self) -> Channel {
         self.lock().channel
     }
@@ -398,7 +410,7 @@ impl UpdateHost {
     fn start_check(&self, ctx: &egui::Context, manual: bool) {
         let (channel, previous) = {
             let mut state = self.lock();
-            if state.checking || matches!(state.install, Install::Working(_)) {
+            if !state.enabled || state.checking || matches!(state.install, Install::Working(_)) {
                 return;
             }
             state.checking = true;
@@ -747,6 +759,25 @@ mod tests {
         let view = host().view();
         assert_eq!(view.phase, Phase::Unchecked);
         assert_eq!(view.checked_ago, None);
+    }
+
+    #[test]
+    fn a_build_that_does_not_look_for_updates_never_starts_a_check() {
+        let host = host();
+        {
+            let mut state = host.lock();
+            state.enabled = false;
+            state.born = Instant::now() - FIRST_CHECK_DELAY;
+        }
+        host.tick(&ctx());
+        host.check_now(&ctx());
+        assert!(!host.view().checking);
+        assert_eq!(host.view().phase, Phase::Unchecked);
+    }
+
+    #[test]
+    fn the_apps_own_host_follows_the_build() {
+        assert_eq!(UpdateHost::new().enabled(), LOOKS_FOR_UPDATES);
     }
 
     #[test]

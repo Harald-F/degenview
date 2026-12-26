@@ -14,6 +14,9 @@ pub const APP_ID: &str = "es.nico.degenview";
 /// notifications.
 #[cfg(not(target_os = "macos"))]
 pub const APP_ICON_PNG: &[u8] = include_bytes!("../assets/brand/DegenView-512-rounded.png");
+/// Whether this build looks for new releases. Off in this fork: the updater only knows the releases
+/// of degenview/degenview, and installing one would replace this build and its changes.
+pub const LOOKS_FOR_UPDATES: bool = false;
 /// The CloudKit container iCloud Sync uses, as the signed entitlements name it.
 pub const ICLOUD_CONTAINER: &str = "iCloud.es.nico.degenview";
 
