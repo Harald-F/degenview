@@ -44,7 +44,7 @@
   and `same_definition`, and a synced one into `sync::record::project::ALERT_DEFINITION_FIELDS`,
   the only list (apply reads it too).
 - A click on a notification shows the app. macOS: the delegate runs `open -b`. Windows: a toast
-  launches the `degenview-notification:` protocol, registered at each start, so it also works after
+  launches the `degenview-mods-notification:` protocol, registered at each start, so it also works after
   the sender quit; the new process raises the running window and leaves
   (`service::system::window_activation`), or starts the app.
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites

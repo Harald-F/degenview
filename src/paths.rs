@@ -4,7 +4,9 @@
 
 use std::path::PathBuf;
 
-const APP_DIR: &str = "es.nico.degenview";
+/// Not the folder of the official app: this fork may change the database, and two programs on one
+/// database would overwrite each other.
+const APP_DIR: &str = "es.nico.degenview.mods";
 
 /// Overrides `data_dir` (dev runs and manual verification against a scratch copy of the data, while
 /// the home folder stays the real one: programs the app starts, such as Claude Code, keep their own
@@ -91,7 +93,9 @@ mod tests {
         let mac = cache_dir_from(&env_of(&[("HOME", "/Users/a")]), true, false);
         assert_eq!(
             mac,
-            Some(PathBuf::from("/Users/a/Library/Caches/es.nico.degenview"))
+            Some(PathBuf::from(
+                "/Users/a/Library/Caches/es.nico.degenview.mods"
+            ))
         );
         let windows = cache_dir_from(
             &env_of(&[("LOCALAPPDATA", "C:\\L"), ("APPDATA", "C:\\R")]),
@@ -102,7 +106,7 @@ mod tests {
             windows,
             Some(
                 PathBuf::from("C:\\L")
-                    .join("es.nico.degenview")
+                    .join("es.nico.degenview.mods")
                     .join("Cache")
             )
         );
@@ -111,11 +115,11 @@ mod tests {
             false,
             false,
         );
-        assert_eq!(xdg, Some(PathBuf::from("/x/es.nico.degenview")));
+        assert_eq!(xdg, Some(PathBuf::from("/x/es.nico.degenview.mods")));
         let home = cache_dir_from(&env_of(&[("HOME", "/home/a")]), false, false);
         assert_eq!(
             home,
-            Some(PathBuf::from("/home/a/.cache/es.nico.degenview"))
+            Some(PathBuf::from("/home/a/.cache/es.nico.degenview.mods"))
         );
         assert_eq!(cache_dir_from(&env_of(&[]), false, false), None);
     }
@@ -133,6 +137,9 @@ mod tests {
             false,
             false,
         );
-        assert_eq!(empty, Some(PathBuf::from("/h/.cache/es.nico.degenview")));
+        assert_eq!(
+            empty,
+            Some(PathBuf::from("/h/.cache/es.nico.degenview.mods"))
+        );
     }
 }

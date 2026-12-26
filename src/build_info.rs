@@ -8,8 +8,9 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const BUILD_ID: &str = env!("DEGENVIEW_BUILD_ID");
 /// The window's application id (Wayland `app_id`, X11 class): what a Linux launcher or taskbar
 /// matches to the `.desktop` file, and so to its icon. Windows notifications use it as the
-/// AppUserModelID. Permanent; see `docs/flatpak.md`.
-pub const APP_ID: &str = "es.nico.degenview";
+/// AppUserModelID. Permanent; see `docs/flatpak.md`. This fork has an id of its own, so that on
+/// Windows it runs beside an installed DegenView without taking over its notifications.
+pub const APP_ID: &str = "es.nico.degenview.mods";
 /// The PNG of the app icon with its corners rounded, shared by the window icon and Windows
 /// notifications.
 #[cfg(not(target_os = "macos"))]

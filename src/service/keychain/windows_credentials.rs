@@ -7,7 +7,7 @@
 //! roaming profile lets the same user decrypt on another computer). It is stored with
 //! `CRED_PERSIST_LOCAL_MACHINE`: it survives a restart and a log-off, and Credential Manager does
 //! not roam it with a domain profile. The user can see and remove the entries in Control Panel > Credential Manager >
-//! Windows Credentials, under the target name `<service>/<account>`.
+//! Windows Credentials, under the target name `mods:<service>/<account>`.
 //!
 //! What this does not give: a separate unlock step or a per-application ACL. Any process running
 //! as the same user can read the items, as on the macOS Keychain without an access group. The
@@ -51,6 +51,9 @@ const MAX_BLOB_BYTES: usize = 2560;
 const MAX_TARGET_UNITS: usize = 32767;
 /// Shown as the credential's user name in the Credential Manager window.
 const USER_NAME: &str = "degenview";
+/// Set before every target name, so this fork never reads, replaces or removes a secret of an
+/// installed DegenView (its API keys, the MCP seal key).
+const TARGET_PREFIX: &str = "mods:";
 /// How long `exists` believes its last answer.
 const EXISTS_TTL: Duration = Duration::from_secs(30);
 
@@ -61,7 +64,7 @@ fn target_name(service: &str, account: &str) -> Option<String> {
     if service.is_empty() || account.is_empty() {
         return None;
     }
-    let name = format!("{service}/{account}");
+    let name = format!("{TARGET_PREFIX}{service}/{account}");
     if name.contains('\0') || name.encode_utf16().count() > MAX_TARGET_UNITS {
         return None;
     }
@@ -337,7 +340,7 @@ mod tests {
     fn the_target_name_joins_service_and_account() {
         assert_eq!(
             target_name("es.nico.degenview.webhook", "endpoint-3").as_deref(),
-            Some("es.nico.degenview.webhook/endpoint-3")
+            Some("mods:es.nico.degenview.webhook/endpoint-3")
         );
     }
 
@@ -347,7 +350,9 @@ mod tests {
         assert_eq!(target_name("s", ""), None);
         assert_eq!(target_name("s", "a\0b"), None);
         assert_eq!(target_name("s", &"x".repeat(MAX_TARGET_UNITS)), None);
-        assert!(target_name("s", &"x".repeat(MAX_TARGET_UNITS - 2)).is_some());
+        assert!(
+            target_name("s", &"x".repeat(MAX_TARGET_UNITS - TARGET_PREFIX.len() - 2)).is_some()
+        );
     }
 
     #[test]

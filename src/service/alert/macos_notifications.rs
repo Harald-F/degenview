@@ -83,7 +83,7 @@ fn toast_tag(identifier: &str) -> String {
 /// The URL protocol a click on a toast opens. Windows starts the registered program with
 /// [`FROM_NOTIFICATION`], which works after the program that showed the toast has quit.
 #[cfg(any(windows, test))]
-const TOAST_PROTOCOL: &str = "degenview-notification";
+const TOAST_PROTOCOL: &str = "degenview-mods-notification";
 
 /// The argument of a start that a clicked notification asked for.
 #[cfg(windows)]
@@ -492,7 +492,9 @@ mod tests {
     fn a_clicked_toast_starts_the_app_and_only_a_quiet_one_is_silent() {
         for sound in [true, false] {
             let xml = toast_xml(sound);
-            assert!(xml.contains(r#"activationType="protocol" launch="degenview-notification:""#));
+            assert!(
+                xml.contains(r#"activationType="protocol" launch="degenview-mods-notification:""#)
+            );
             assert_eq!(xml.contains("silent"), !sound);
         }
     }
