@@ -47,6 +47,7 @@ pub(super) fn projection<'a>(data: &'a [Kline], scale: &'a PriceScale) -> Projec
         scale,
         times: TimeIndex::new(data, None),
         market: data,
+        sk_past: &crate::model::fib::sk_past::UNKNOWN,
         start: 0,
         slot_width: 100.0,
         widths: None,

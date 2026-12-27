@@ -26,6 +26,7 @@ impl ChartWorkspace {
             chart.receive_older(timeframe);
             let cut = self.replay.cut_for(chart, shared);
             chart.request_older(timeframe, cut, ctx);
+            chart.update_sk_past(ctx);
             if chart.refresh_due() {
                 chart.fetch(timeframe, ctx);
             }

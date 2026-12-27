@@ -3,9 +3,9 @@
 //! is `ui::drawing::layer::sk_shapes`. Rebuilt from SK Charts, whose rules the comments state.
 //! Pure: no egui types.
 
-use crate::model::Anchor;
 use crate::model::drawings::tool::Tool;
-use crate::model::fib::{extension_price, retracement_price};
+use crate::model::fib::{FibKind, extension_price, retracement_price};
+use crate::model::{Anchor, Geometry};
 use degenview_market_core::{Kline, TimeUnit, Timeframe};
 
 /// The levels a retracement's box lies between.
@@ -44,17 +44,36 @@ pub struct ExtensionBox {
     pub end: Option<i64>,
 }
 
-/// The bars after the one `time_ms` is in, or `None` when that bar is not loaded: what happened
-/// between it and the first loaded one is not known then.
-fn bars_after(bars: &[Kline], time_ms: i64) -> Option<&[Kline]> {
-    let taken = bars.partition_point(|bar| bar.open_time <= time_ms);
-    (taken > 0).then(|| &bars[taken..])
+/// The candles a box is judged by.
+#[derive(Clone, Copy, Debug)]
+pub struct Candles<'a> {
+    /// What is known from before the first loaded bar, in longer bars (see [`super::sk_past`]).
+    pub past: &'a [Kline],
+    /// The chart's own.
+    pub loaded: &'a [Kline],
+}
+
+impl<'a> Candles<'a> {
+    /// The bars after the one `time_ms` is in, or `None` when that bar is neither loaded nor in
+    /// the past: what happened since is not known then.
+    fn after(self, time_ms: i64) -> Option<impl Iterator<Item = &'a Kline>> {
+        let from = |bars: &'a [Kline]| {
+            let taken = bars.partition_point(|bar| bar.open_time <= time_ms);
+            (taken > 0).then(|| &bars[taken..])
+        };
+        let (past, loaded) = match from(self.loaded) {
+            Some(loaded) => (&[][..], loaded),
+            None if self.loaded.is_empty() => return None,
+            None => (from(self.past)?, self.loaded),
+        };
+        Some(past.iter().chain(loaded))
+    }
 }
 
 /// The box of the retracement from `r1` to `r2`: it runs until a bar after `r2` trades past it.
-/// `None` when `r2` is before the loaded bars, or the two are at one price.
-pub fn retracement_box(bars: &[Kline], r1: Anchor, r2: Anchor) -> Option<RetracementBox> {
-    let after = bars_after(bars, r2.time_ms)?;
+/// `None` when what came after `r2` is not known, or the two are at one price.
+pub fn retracement_box(candles: Candles, r1: Anchor, r2: Anchor) -> Option<RetracementBox> {
+    let after = candles.after(r2.time_ms)?;
     if r1.price == r2.price {
         return None;
     }
@@ -86,24 +105,27 @@ pub fn retracement_box(bars: &[Kline], r1: Anchor, r2: Anchor) -> Option<Retrace
 /// `a` that trades past it. Once a wick has touched the box's near edge, the first later bar that
 /// takes back more than 38.2 % of the move from `zero` to the extreme since ends it: a bar's own
 /// extreme counts only for the bars after it, as which of its high and low came first is not
-/// known. `None` before the breakout, when `a` is before the loaded bars, or without a move.
-pub fn extension_box(bars: &[Kline], zero: Anchor, a: Anchor, b: Anchor) -> Option<ExtensionBox> {
-    let after = bars_after(bars, a.time_ms)?;
+/// known. `None` before the breakout, when what came after `a` is not known, or without a move.
+pub fn extension_box(candles: Candles, zero: Anchor, a: Anchor, b: Anchor) -> Option<ExtensionBox> {
+    let after = candles.after(a.time_ms)?;
     if zero.price == a.price {
         return None;
     }
     let up = a.price > zero.price;
     let edge = extension_price(zero.price, a.price, b.price, EXTENSION_BOX[0], false)?;
-    let breakout = after.iter().position(|bar| {
-        if up {
-            bar.high > a.price
-        } else {
-            bar.low < a.price
-        }
-    })?;
+    let mut since = after
+        .skip_while(|bar| {
+            if up {
+                bar.high <= a.price
+            } else {
+                bar.low >= a.price
+            }
+        })
+        .peekable();
+    let start = since.peek()?.open_time;
     let mut extreme: Option<f64> = None;
     let mut end = None;
-    for bar in &after[breakout..] {
+    for bar in since {
         let farthest = if up { bar.high } else { bar.low };
         match extreme {
             Some(so_far) => {
@@ -132,10 +154,7 @@ pub fn extension_box(bars: &[Kline], zero: Anchor, a: Anchor, b: Anchor) -> Opti
             }
         }
     }
-    Some(ExtensionBox {
-        start: after[breakout].open_time,
-        end,
-    })
+    Some(ExtensionBox { start, end })
 }
 
 /// Where (in bars) a box that has not ended stops: a little past the newest bar, and never so
@@ -162,6 +181,46 @@ const NOTE_BREAK: &str = " - ";
 /// empty when the note does not have one.
 pub fn note_timeframe(note: &str) -> &str {
     note.split_once(NOTE_BREAK).map_or("", |(first, _)| first)
+}
+
+/// The timeframe a drawing's note says it was made on; `None` when it says none.
+pub fn drawn_on(note: &str) -> Option<Timeframe> {
+    let named = note.split_once(NOTE_BREAK).map_or(note, |(first, _)| first);
+    let named = named.trim().to_ascii_uppercase();
+    let count = |digits: &str| digits.parse::<u16>().ok();
+    let long = |digits: &str| {
+        if digits.is_empty() {
+            Some(1)
+        } else {
+            count(digits)
+        }
+    };
+    let short = |letter| named.strip_prefix(letter).and_then(count);
+    let (count, unit) = if let Some(count) = short('H') {
+        (count, TimeUnit::Hour)
+    } else if let Some(count) = short('M') {
+        (count, TimeUnit::Minute)
+    } else if let Some(count) = short('S') {
+        (count, TimeUnit::Second)
+    } else if let Some(digits) = named.strip_suffix('D') {
+        (long(digits)?, TimeUnit::Day)
+    } else if let Some(digits) = named.strip_suffix('W') {
+        (long(digits)?, TimeUnit::Week)
+    } else {
+        (long(named.strip_suffix('M')?)?, TimeUnit::Month)
+    };
+    Timeframe::new(count, unit).ok()
+}
+
+/// The point the box of an SK drawing is counted from: what the bars did since decides the box.
+pub fn box_start(geometry: &Geometry) -> Option<Anchor> {
+    match geometry {
+        Geometry::Fib {
+            kind: FibKind::SkRetracement | FibKind::SkExtension | FibKind::SkExtensionPlus,
+            points,
+        } => points.get(1).copied(),
+        _ => None,
+    }
 }
 
 /// A timeframe as traders write it: `M`, `W`, `D`, `H4`, `M15`.
@@ -205,6 +264,13 @@ mod tests {
             .collect()
     }
 
+    fn loaded(bars: &[Kline]) -> Candles<'_> {
+        Candles {
+            past: &[],
+            loaded: bars,
+        }
+    }
+
     fn at(time_ms: i64, price: f64) -> Anchor {
         Anchor { time_ms, price }
     }
@@ -229,9 +295,9 @@ mod tests {
         let (r1, r2) = (at(0, 100.0), at(1, 200.0));
         let check = |ranges: &[(f64, f64)], expected: Option<RetracementBox>| {
             let data = bars(ranges);
-            assert_eq!(retracement_box(&data, r1, r2), expected);
+            assert_eq!(retracement_box(loaded(&data), r1, r2), expected);
             assert_eq!(
-                retracement_box(&mirrored(&data), flipped(r1), flipped(r2)),
+                retracement_box(loaded(&mirrored(&data)), flipped(r1), flipped(r2)),
                 expected,
                 "falling"
             );
@@ -276,21 +342,24 @@ mod tests {
     fn a_box_whose_point_is_not_loaded_is_not_known() {
         let data = bars(&[(110.0, 100.0), (120.0, 110.0)]);
         assert_eq!(
-            retracement_box(&data, at(-9, 100.0), at(-5, 200.0)),
+            retracement_box(loaded(&data), at(-9, 100.0), at(-5, 200.0)),
             None,
             "the second point is before the first bar"
         );
         // Only the second point has to be loaded.
-        assert!(retracement_box(&data, at(-9, 100.0), at(0, 200.0)).is_some());
+        assert!(retracement_box(loaded(&data), at(-9, 100.0), at(0, 200.0)).is_some());
         assert_eq!(
-            extension_box(&data, at(-9, 90.0), at(-5, 100.0), at(0, 95.0)),
+            extension_box(loaded(&data), at(-9, 90.0), at(-5, 100.0), at(0, 95.0)),
             None
         );
-        assert_eq!(retracement_box(&[], at(0, 1.0), at(1, 2.0)), None);
+        assert_eq!(retracement_box(loaded(&[]), at(0, 1.0), at(1, 2.0)), None);
         // Two points at one price have no direction.
-        assert_eq!(retracement_box(&data, at(0, 100.0), at(1, 100.0)), None);
         assert_eq!(
-            extension_box(&data, at(0, 100.0), at(1, 100.0), at(1, 90.0)),
+            retracement_box(loaded(&data), at(0, 100.0), at(1, 100.0)),
+            None
+        );
+        assert_eq!(
+            extension_box(loaded(&data), at(0, 100.0), at(1, 100.0), at(1, 90.0)),
             None
         );
     }
@@ -301,9 +370,14 @@ mod tests {
         let (zero, a, b) = (at(0, 100.0), at(1, 150.0), at(2, 120.0));
         let check = |ranges: &[(f64, f64)], expected: Option<ExtensionBox>| {
             let data = bars(ranges);
-            assert_eq!(extension_box(&data, zero, a, b), expected);
+            assert_eq!(extension_box(loaded(&data), zero, a, b), expected);
             assert_eq!(
-                extension_box(&mirrored(&data), flipped(zero), flipped(a), flipped(b)),
+                extension_box(
+                    loaded(&mirrored(&data)),
+                    flipped(zero),
+                    flipped(a),
+                    flipped(b)
+                ),
                 expected,
                 "falling"
             );
@@ -344,6 +418,46 @@ mod tests {
     }
 
     #[test]
+    fn the_past_and_the_loaded_bars_decide_a_box_as_one_series() {
+        // Wherever the loaded bars begin, the boxes are those of the whole series.
+        let (zero, a, b) = (at(0, 100.0), at(1, 150.0), at(2, 120.0));
+        let data = bars(&[
+            (110.0, 100.0),
+            (150.0, 140.0),
+            (130.0, 120.0),
+            (160.0, 130.0),
+            (210.0, 180.0),
+            (300.0, 200.0),
+            (290.0, 223.0),
+        ]);
+        let whole = extension_box(loaded(&data), zero, a, b);
+        let ended = ExtensionBox {
+            start: 3,
+            end: Some(6),
+        };
+        assert_eq!(whole, Some(ended));
+        let retraced = retracement_box(loaded(&data), zero, a);
+        assert_eq!(
+            retraced.map(|found| (found.end, found.reached)),
+            Some((Some(3), true))
+        );
+        for split in 2..data.len() {
+            let candles = Candles {
+                past: &data[..split],
+                loaded: &data[split..],
+            };
+            assert_eq!(extension_box(candles, zero, a, b), whole, "from {split}");
+            assert_eq!(retracement_box(candles, zero, a), retraced, "from {split}");
+        }
+        // A past that begins after the point leaves out what came before it.
+        let short = Candles {
+            past: &data[2..4],
+            loaded: &data[4..],
+        };
+        assert_eq!(extension_box(short, zero, a, b), None);
+    }
+
+    #[test]
     fn an_open_box_reaches_past_the_newest_bar_and_is_never_narrow() {
         assert_eq!(open_end(100.0, 20.0), 110.0);
         assert_eq!(open_end(100.0, 95.0), 125.0);
@@ -361,6 +475,14 @@ mod tests {
         assert_eq!(note(Tool::SkRetracement, Timeframe::MONTH_1), "M - BC");
         assert_eq!(note(Tool::SkRetracement, Timeframe::DAY_3), "3D - BC");
         assert_eq!(first_note(Tool::FibRetracement, Timeframe::DAY_1), None);
+        for timeframe in Timeframe::PRESETS {
+            let note = note(Tool::SkExtension, timeframe);
+            assert_eq!(drawn_on(&note), Some(timeframe), "{note}");
+        }
+        assert_eq!(drawn_on("h4"), Some(Timeframe::HOUR_4));
+        for unsaid in ["", "BC", "wave - BC", "H0 - BC", "Ü - BC"] {
+            assert_eq!(drawn_on(unsaid), None, "{unsaid}");
+        }
         assert_eq!(note_timeframe("W - ZB"), "W");
         assert_eq!(note_timeframe("only words"), "");
     }

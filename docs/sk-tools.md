@@ -9,6 +9,8 @@ the Object tree are every drawing's.
 | File | What it holds |
 |---|---|
 | `src/model/fib/sk.rs` | when a box starts and ends, the note a new drawing gets; pure, with tests |
+| `src/model/fib/sk_past.rs` | which bars from before the first loaded one are needed, and cutting them to it; pure, with tests |
+| `src/workspace/chart/sk_past.rs` | reading them, one request at a time, and handing them to the card |
 | `src/ui/drawing/layer/sk_shapes.rs` | the projection, and painting what a `Screen` has no field for |
 | `src/ui/drawing/layer/sk_tests.rs` | tests of the projection |
 
@@ -31,10 +33,26 @@ the Object tree are every drawing's.
 - The note is the drawing's text. A new drawing gets the chart's timeframe and `BC` or `ZB`
   (`W - BC`); in the Extension+ the retracement's box repeats what stands before the ` - `.
 
+## Before the first loaded bar
+
+A box is decided by every bar since R2 (or A). When that point is older than the chart's first bar, as
+a weekly drawing's is on an hourly chart, the time between is read apart from the chart's own candles.
+
+- It is read in the timeframe **the note begins with** (`W - BC`), so changing that text changes what
+  is read; a note without one counts as `D`. Finer bars are not used, as the point stands on a bar of
+  that length. Where that would take more than 5,000 bars, the next longer preset that does not is used.
+- All drawings of one timeframe share one request. Nothing is saved; a chart reads it again after
+  a restart or a change of market. A failure that may pass is tried again after 15 seconds.
+- The bar the loaded ones begin in counts with a high or low only when they do not reach it
+  themselves.
+- What a longer bar holds from the time after the point within its own length is not seen. This only
+  matters for a drawing that is read in longer bars than its own.
+- A source that serves no older pages (`service::pages_back`) or no candles that old shows the points
+  and the extension's lines without a box, and so does a chart until the answer is there.
+
 ## Differences from SK Charts
 
-- There the box is remembered per timeframe, so it can still be drawn when its point is before the
-  first loaded bar. Here a box needs R2 (or A) among the loaded bars; without it only the points and
-  the extension's lines are drawn.
+- There a drawing remembers how its box went on, per timeframe, and reads what it lacks. Here nothing
+  is remembered: what is needed is read each time (above).
 - There helper lines never show because a drawing is selected.
 - The colours of the two fills are not a setting; their opacity is.

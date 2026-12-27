@@ -16,6 +16,7 @@ use crate::model::fib::style::{FibLevel, FibStyle};
 use crate::model::fib::{FibKind, extension_price, retracement_price, sk};
 use crate::ui::chart::series;
 use crate::ui::theme;
+use degenview_market_core::Timeframe;
 use eframe::egui::{Align2, Painter, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 
 /// The dots on the points, and their radius.
@@ -72,6 +73,8 @@ struct Sketch<'a> {
     style: &'a DrawingStyle,
     fib: FibStyle,
     proj: &'a Projection<'a>,
+    /// The timeframe the drawing's note says it was made on.
+    drawn_on: Option<Timeframe>,
 }
 
 /// A box and its levels.
@@ -110,6 +113,7 @@ pub(super) fn project(
         style,
         fib: fib_style(kind.tool(), style),
         proj,
+        drawn_on: sk::drawn_on(text),
     };
     match (kind, points, anchors) {
         (FibKind::SkRetracement, [r1, r2], [at1, at2]) => {
@@ -183,10 +187,18 @@ impl Sketch<'_> {
         }
     }
 
+    /// The bars that say what happened since `time_ms`: the loaded ones, and those before them.
+    fn candles(&self, time_ms: i64) -> sk::Candles<'_> {
+        sk::Candles {
+            past: self.proj.sk_past.since(self.drawn_on, time_ms),
+            loaded: self.proj.market,
+        }
+    }
+
     /// The retracement of the move `r1` to `r2`, with the line between them when it is a drawing
     /// of its own.
     fn retracement(&mut self, r1: Anchor, r2: Anchor, note: &str, own: bool) {
-        let Some(found) = sk::retracement_box(self.proj.market, r1, r2) else {
+        let Some(found) = sk::retracement_box(self.candles(r2.time_ms), r1, r2) else {
             return;
         };
         let start = self.proj.times.index_of(r2.time_ms);
@@ -217,7 +229,7 @@ impl Sketch<'_> {
 
     /// The extension's box and point C, once the price has broken out past point A.
     fn extension(&mut self, [zero, a, b]: [Anchor; 3], at_b: Pos2, note: &str) {
-        let Some(found) = sk::extension_box(self.proj.market, zero, a, b) else {
+        let Some(found) = sk::extension_box(self.candles(a.time_ms), zero, a, b) else {
             return;
         };
         let price = |ratio| extension_price(zero.price, a.price, b.price, ratio, false);

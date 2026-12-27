@@ -10,6 +10,7 @@ pub(in crate::workspace) mod market_state;
 pub(in crate::workspace) mod price;
 pub(in crate::workspace) mod session;
 pub(in crate::workspace) mod settings;
+mod sk_past;
 pub(in crate::workspace) mod snapshot;
 pub(in crate::workspace) mod symbol_picker;
 mod symbol_sync;
@@ -102,6 +103,8 @@ pub(super) struct Chart {
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
     pub(super) older_inbox: Option<OlderRequest>,
+    /// What the SK drawings read of the time before the first candle, apart from the history.
+    sk_past: sk_past::SkPast,
     pub(super) fetch_generation: Arc<AtomicU64>,
     pub(super) chart: ChartCard,
     pub(super) scale_mode: PriceScaleMode,
@@ -254,6 +257,7 @@ impl Chart {
             inbox: None,
             older: OlderHistory::default(),
             older_inbox: None,
+            sk_past: Default::default(),
             fetch_generation: Arc::new(AtomicU64::new(0)),
             chart: ChartCard::default(),
             scale_mode: PriceScaleMode::default(),

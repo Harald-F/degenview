@@ -5,6 +5,7 @@ use super::*;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::viewport::zoom::{self, Selection, Slots};
 use crate::model::chart::viewport::{BarWidths, HorizontalViewport, VerticalViewport};
+use crate::model::fib::sk_past::Past;
 use crate::ui::pine::geometry::{label_room, marker_room};
 use degenview_market_core::market::bucket::Calendar;
 
@@ -35,6 +36,8 @@ pub(super) struct View {
     pub(super) reserved: usize,
     /// The market's money for one point of its price, for what a drawing works out.
     pub(super) point_value: f64,
+    /// What the SK drawings know from before the first bar.
+    pub(super) sk_past: Arc<Past>,
     /// The script bars on screen: what every script value range is fitted to.
     pub(super) visible: VisibleBars,
 }
@@ -262,6 +265,7 @@ impl View {
             scale,
             times: TimeIndex::new(bars, calendar),
             market,
+            sk_past: &self.sk_past,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
@@ -500,6 +504,7 @@ impl ChartCard {
             widths,
             reserved: framing.reserved,
             point_value: self.money_point_value,
+            sk_past: self.sk_past.clone(),
             visible: VisibleBars::from_window(window, candles.len()),
         })
     }

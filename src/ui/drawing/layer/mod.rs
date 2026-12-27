@@ -437,6 +437,8 @@ pub(in crate::ui) struct Projection<'a> {
     /// chart type, whose bars may never have traded. What says whether the price reached a level
     /// (a position, a forecast) reads these.
     pub market: &'a [Kline],
+    /// What is known from before the first of them, for the boxes of the SK tools.
+    pub sk_past: &'a crate::model::fib::sk_past::Past,
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
@@ -469,6 +471,7 @@ struct ProjectionKey {
     drawn: SeriesKey,
     /// Apart from `drawn`: on a price-based chart a tick can change the market's candle and no bar.
     market: SeriesKey,
+    sk_past: u64,
 }
 
 /// A series' length, first and last times, and its newest bar's open, high, low, close and volume:
@@ -623,6 +626,7 @@ impl Projection<'_> {
             ),
             drawn: SeriesKey::of(self.times.bars()),
             market: SeriesKey::of(self.market),
+            sk_past: self.sk_past.revision(),
         }
     }
 

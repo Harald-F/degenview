@@ -6,6 +6,8 @@ use super::line_tests::{at, bars, near, projection, scale};
 use super::shape::Screen;
 use super::*;
 use crate::model::chart::kind::LineDash;
+use crate::model::fib::sk_past::{Past, Stretch};
+use degenview_market_core::Timeframe;
 use eframe::egui::pos2;
 
 fn built(tool: Tool, anchors: &[Anchor], text: &str, closes: &[f64]) -> Screen {
@@ -169,6 +171,55 @@ fn an_extension_plus_has_both_boxes_and_the_retracement_before_b_is_placed() {
     let first = preview(&points[..2]);
     assert!(first.bands.is_empty() && first.lines.len() == 1);
     assert_eq!(preview(&points).bands.len(), 1);
+}
+
+#[test]
+fn a_drawing_older_than_the_bars_shows_its_boxes_once_its_past_is_known() {
+    // Bars -10 to -1 are known apart from the chart's own, which begin at bar 0.
+    let points = [at(-9, 90.0), at(-5, 96.0), at(-3, 94.0)];
+    let drawing = |tool: Tool, count: usize| {
+        let mut drawing = Drawing::build(tool, 1, &points[..count], tool.default_style()).unwrap();
+        drawing.set_text("M1 - ZB");
+        drawing
+    };
+    let shown = |drawing: &Drawing, before: &[f64], closes: &[f64]| {
+        let mut past = bars(before);
+        for bar in &mut past {
+            bar.open_time -= 10 * 60_000;
+        }
+        let past = Past::new(
+            1,
+            vec![Stretch {
+                timeframe: Timeframe::MINUTE_1,
+                bars: past,
+            }],
+        );
+        let data = bars(closes);
+        let scale = scale(false);
+        let proj = Projection {
+            sk_past: &past,
+            ..projection(&data, &scale)
+        };
+        shape::build(drawing, &proj).unwrap()
+    };
+    let quiet = [95.0; 10];
+    let mut broken = quiet;
+    broken[7] = 97.0;
+
+    // Nothing has passed 96 yet: the retracement still runs, from bar -5 on.
+    let retracement = drawing(Tool::SkRetracement, 2);
+    let open = shown(&retracement, &quiet[..], &[94.0, 94.0]);
+    assert_eq!(open.bands.len(), 1);
+    // It ended at bar -3, left of what is loaded.
+    let ended = shown(&retracement, &broken, &[94.0, 94.0]);
+    assert!(levels(&ended).iter().all(|line| line.1 == -250.0));
+
+    // The extension's box began there and goes on over the loaded bars.
+    let extension = drawing(Tool::SkExtension, 3);
+    assert!(shown(&extension, &quiet, &[94.0, 94.0]).bands.is_empty());
+    let running = shown(&extension, &broken, &[94.0, 94.0]);
+    assert_eq!(running.bands.len(), 1);
+    assert!(levels(&running).iter().all(|line| line.1 > 1_000.0));
 }
 
 #[test]

@@ -19,6 +19,7 @@ use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
 use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
+use crate::model::fib::sk_past::Past;
 use crate::model::paper::PaperOrderSide;
 use crate::model::pine::instance::{PineInstance, VisualOrder};
 use crate::model::{
@@ -366,6 +367,8 @@ pub struct ChartCard {
     /// What one point of the market last drawn is worth (`DataSource::money_point_value`), which
     /// a position drawing sizes by.
     money_point_value: f64,
+    /// What the SK drawings know from before the first bar (`workspace::chart::sk_past`).
+    sk_past: Arc<Past>,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -623,6 +626,7 @@ impl Default for ChartCard {
             quoted_decimals: None,
             quoted_in_units: false,
             money_point_value: 1.0,
+            sk_past: Arc::default(),
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
@@ -905,6 +909,15 @@ impl ChartCard {
         source
             .data_delay(symbol)
             .filter(|_| self.series_cutoff.is_none())
+    }
+
+    pub fn set_sk_past(&mut self, past: Arc<Past>) {
+        self.sk_past = past;
+    }
+
+    #[cfg(test)]
+    pub fn sk_past(&self) -> &Past {
+        &self.sk_past
     }
 
     pub fn set_stale(&mut self, stale: bool) {
