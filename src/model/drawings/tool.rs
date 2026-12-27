@@ -106,6 +106,9 @@ pub enum Tool {
     PriceRange,
     DateRange,
     DateAndPriceRange,
+    SkRetracement,
+    SkExtension,
+    SkExtensionPlus,
 }
 
 /// Where a tool sits in the toolbar's menus.
@@ -116,6 +119,8 @@ pub enum ToolGroup {
     /// The Fibonacci and Gann tile's first section.
     Fibonacci,
     Gann,
+    /// The retracement and extensions of SK Charts.
+    Sk,
     Measure,
     Brushes,
     Arrows,
@@ -150,7 +155,7 @@ impl ToolGroup {
     /// The groups listed in the forecasting, volume and measurement tile's menu, in order.
     pub const FORECAST_MENU: [Self; 3] = [Self::Forecasting, Self::VolumeBased, Self::Measurers];
     /// The groups listed in the Fibonacci and Gann tile's menu, in order.
-    pub const FIB_MENU: [Self; 2] = [Self::Fibonacci, Self::Gann];
+    pub const FIB_MENU: [Self; 3] = [Self::Fibonacci, Self::Gann, Self::Sk];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -158,6 +163,8 @@ impl ToolGroup {
             Self::TrendLines => tr!("Lines"),
             Self::Fibonacci => tr!("Fibonacci"),
             Self::Gann => tr!("Gann"),
+            // A name, the same in every language, as the tools' own are.
+            Self::Sk => "SK",
             Self::Measure => tr!("Measure"),
             Self::Brushes => tr!("Brushes"),
             Self::Arrows => tr!("Arrows"),
@@ -340,7 +347,7 @@ const FILL_ALPHA: u8 = 51;
 impl Tool {
     /// Every tool that lives in a flyout menu (the Lines tile's or the brushes, arrows and
     /// shapes tile's), in display order within its group.
-    pub const GROUPED: [Self; 86] = [
+    pub const GROUPED: [Self; 89] = [
         Self::FibRetracement,
         Self::FibExtension,
         Self::FibChannel,
@@ -427,13 +434,16 @@ impl Tool {
         Self::PriceRange,
         Self::DateRange,
         Self::DateAndPriceRange,
+        Self::SkRetracement,
+        Self::SkExtension,
+        Self::SkExtensionPlus,
     ];
 
     pub const fn spec(self) -> ToolSpec {
         use Placement::{Freehand, Open, Points, Single};
         use ToolGroup::{
             Arrows, Brushes, Channels, ChartPatterns, Content, Cycles, ElliottWaves, Fibonacci,
-            Forecasting, Gann, Measure, Measurers, Pitchforks, Pointer, Shapes, TextNotes,
+            Forecasting, Gann, Measure, Measurers, Pitchforks, Pointer, Shapes, Sk, TextNotes,
             TrendLines, VolumeBased,
         };
         let shape_line = Caps::LINE.with(Caps::FILL);
@@ -653,6 +663,11 @@ impl Tool {
             Self::PriceRange => spec(Measurers, Points(2), measure),
             Self::DateRange => spec(Measurers, Points(2), measure),
             Self::DateAndPriceRange => spec(Measurers, Points(2), measure),
+            // The note in the box is theirs besides the levels.
+            Self::SkRetracement => spec(Sk, Points(2), fib_levels.with(Caps::TEXT)),
+            Self::SkExtension | Self::SkExtensionPlus => {
+                spec(Sk, Points(3), fib_levels.with(Caps::TEXT))
+            }
         }
     }
 
@@ -748,6 +763,9 @@ impl Tool {
             Self::PriceRange => tr!("Price range"),
             Self::DateRange => tr!("Date range"),
             Self::DateAndPriceRange => tr!("Date and price range"),
+            Self::SkRetracement => "SK Retracement",
+            Self::SkExtension => "SK Extension",
+            Self::SkExtensionPlus => "SK Extension+",
         }
     }
 
@@ -756,7 +774,8 @@ impl Tool {
     }
 
     /// Whether the tool works its shape out from the market's candles (a regression, a VWAP, a
-    /// volume profile, a position or forecast, a bars pattern, a ghost feed). A script pane has no
+    /// volume profile, a position or forecast, a bars pattern, a ghost feed, the box of an SK
+    /// tool). A script pane has no
     /// candles of its own, so these stay on the price plot.
     pub const fn reads_candles(self) -> bool {
         let caps = self.caps();
@@ -767,6 +786,7 @@ impl Tool {
             || caps.has(Caps::GHOST)
             || caps.has(Caps::VWAP)
             || caps.has(Caps::PROFILE)
+            || matches!(self.spec().group, ToolGroup::Sk)
     }
 
     /// The most characters of text a drawing by this tool may carry.
@@ -1087,6 +1107,15 @@ impl Tool {
                 style
             }
             Self::FibWedge => fib_style(self, [128, 128, 128, 255], LineDash::Solid),
+            Self::SkRetracement | Self::SkExtension | Self::SkExtensionPlus => {
+                // SK Charts': one green for every line, a 15 % background and 11 px text.
+                let mut style = fib_style(self, [46, 204, 113, 255], LineDash::Solid);
+                style.stroke.width = 1.5;
+                style.use_one_color = true;
+                style.fill.color[3] = 38;
+                style.text.size = 11.0;
+                style
+            }
             // A Gann drawing's lines each have the look of their level; it has no line of its own.
             Self::GannBox | Self::GannSquareFixed | Self::GannSquare | Self::GannFan => {
                 let mut style = fib_style(self, [120, 123, 134, 255], LineDash::Solid);
@@ -1167,7 +1196,7 @@ mod tests {
 
     #[test]
     fn the_two_menus_list_every_tool_once_in_their_groups() {
-        assert_eq!(Tool::GROUPED.len(), 86);
+        assert_eq!(Tool::GROUPED.len(), 89);
         for (index, tool) in Tool::GROUPED.iter().enumerate() {
             assert!(!Tool::GROUPED[..index].contains(tool), "{tool:?} repeats");
             let group = tool.spec().group;
@@ -1196,11 +1225,11 @@ mod tests {
         assert_eq!(counts(&ToolGroup::NOTE_MENU), [10, 2]);
         assert_eq!(counts(&ToolGroup::PATTERN_MENU), [6, 5, 3]);
         assert_eq!(counts(&ToolGroup::FORECAST_MENU), [6, 3, 3]);
-        assert_eq!(counts(&ToolGroup::FIB_MENU), [11, 4]);
+        assert_eq!(counts(&ToolGroup::FIB_MENU), [11, 4, 3]);
         assert_eq!(Tool::line_tools().count(), 17);
         assert_eq!(Tool::pattern_tools().count(), 14);
         assert_eq!(Tool::forecast_tools().count(), 12);
-        assert_eq!(Tool::fib_tools().count(), 15);
+        assert_eq!(Tool::fib_tools().count(), 18);
         // The crosshair, the brush's own tile and the ruler are in no menu of theirs.
         assert!(!Tool::GROUPED.contains(&Tool::Ruler));
     }

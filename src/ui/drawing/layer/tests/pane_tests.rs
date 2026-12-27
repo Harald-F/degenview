@@ -164,6 +164,9 @@ fn tools_that_read_the_candles_are_refused_on_a_pane() {
         Tool::AnchoredVwap,
         Tool::FixedRangeVolumeProfile,
         Tool::AnchoredVolumeProfile,
+        Tool::SkRetracement,
+        Tool::SkExtension,
+        Tool::SkExtensionPlus,
     ];
     for tool in Tool::GROUPED {
         assert_eq!(

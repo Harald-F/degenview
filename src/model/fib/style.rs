@@ -38,6 +38,7 @@ const MAUVE: Rgba = [149, 117, 205, 255];
 const SLATE: Rgba = [149, 152, 161, 255];
 const SALMON: Rgba = [247, 124, 128, 255];
 const NAVY: Rgba = [21, 56, 153, 204];
+const SK_GREEN: Rgba = [46, 204, 113, 255];
 
 /// One line of a level list: where it sits as a ratio of the construction, and how it is drawn.
 /// `alt` is the second number of a Gann arc (`x`, `y`): which corner the arc is centred on.
@@ -345,6 +346,19 @@ impl FibStyle {
             Tool::Pitchfan => {
                 style.levels = pitchfan_levels();
             }
+            Tool::SkRetracement | Tool::SkExtension | Tool::SkExtensionPlus => {
+                style.levels = if tool == Tool::SkRetracement {
+                    sk_retracement_levels()
+                } else {
+                    sk_extension_levels()
+                };
+                if tool == Tool::SkExtensionPlus {
+                    style.second = sk_retracement_levels();
+                }
+                style.show_labels = false;
+                style.show_prices = false;
+                style.as_percent = true;
+            }
             // The spiral has no levels, only a line.
             Tool::FibSpiral => {}
             Tool::GannFan => {
@@ -412,6 +426,42 @@ fn level(ratio: f32, color: Rgba, enabled: bool) -> FibLevel {
         dash: LineDash::Solid,
         alt: false,
     }
+}
+
+/// A level of an SK tool: solid at an edge of its box, dashed for a helper.
+fn sk_level(ratio: f32, edge: bool) -> FibLevel {
+    FibLevel {
+        ratio,
+        enabled: true,
+        color: SK_GREEN,
+        width: if edge { 1.5 } else { 1.0 },
+        dash: if edge {
+            LineDash::Solid
+        } else {
+            LineDash::Dashed
+        },
+        alt: false,
+    }
+}
+
+fn sk_retracement_levels<const N: usize>() -> LevelSet<N> {
+    LevelSet::from_levels(&[
+        sk_level(0.382, false),
+        sk_level(0.5, true),
+        sk_level(0.559, false),
+        sk_level(0.618, false),
+        sk_level(0.667, true),
+        sk_level(0.786, false),
+    ])
+}
+
+fn sk_extension_levels() -> Levels {
+    Levels::from_levels(&[
+        sk_level(1.0, false),
+        sk_level(1.618, true),
+        sk_level(1.809, false),
+        sk_level(2.0, true),
+    ])
 }
 
 /// The retracement's, the extension's and the channel's 24 slots: the first eleven on.

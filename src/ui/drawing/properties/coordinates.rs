@@ -30,6 +30,8 @@ pub(super) fn anchor_label(tool: Tool, index: usize) -> String {
         | Tool::ExtendedLine
         | Tool::TrendAngle
         | Tool::FibRetracement => &[tr!("Point 1"), tr!("Point 2")],
+        Tool::SkRetracement => &["R1", "R2"],
+        Tool::SkExtension | Tool::SkExtensionPlus => &["0", "A", "B"],
         Tool::FibExtension => &[
             tr!("Start of move"),
             tr!("End of move"),

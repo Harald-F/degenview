@@ -39,6 +39,8 @@ pub(super) struct Emphasis {
     pub cell: Option<(usize, usize)>,
     /// The row or column border of a table the pointer is on.
     pub divider: Option<super::edit::Part>,
+    /// Where the pointer is over the plot: the box of an SK tool under it shows its helpers.
+    pub pointer: Option<Pos2>,
 }
 
 /// What a drawing's text place shows this frame.
@@ -55,7 +57,13 @@ pub(super) enum TextMode {
 }
 
 /// A polyline or closed loop in `stroke`, dashed per `dash`.
-fn stroke_path(painter: &Painter, points: &[Pos2], closed: bool, stroke: Stroke, dash: LineDash) {
+pub(super) fn stroke_path(
+    painter: &Painter,
+    points: &[Pos2],
+    closed: bool,
+    stroke: Stroke,
+    dash: LineDash,
+) {
     if points.len() < 2 {
         return;
     }
@@ -121,7 +129,7 @@ pub(super) fn draw_handle(painter: &Painter, spot: &HandleSpot, color: Color32) 
     }
 }
 
-fn text_galley(
+pub(super) fn text_galley(
     painter: &Painter,
     text: &str,
     style: &TextStyle,
@@ -864,6 +872,9 @@ pub(super) fn paint(
     }
     for (center, radius, fill) in &screen.discs {
         painter.circle_filled(*center, *radius, series::color(*fill));
+    }
+    if let Some(extras) = &screen.sk {
+        super::sk_shapes::paint_extras(painter, extras, style, emphasis);
     }
     if let Some((center, glyph, size)) = screen.glyph {
         painter.text(

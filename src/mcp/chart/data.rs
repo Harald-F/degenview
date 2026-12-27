@@ -1285,6 +1285,9 @@ mod tests {
             (Tool::GannSquareFixed, "gann_square_fixed"),
             (Tool::GannSquare, "gann_square"),
             (Tool::GannFan, "gann_fan"),
+            (Tool::SkRetracement, "sk_retracement"),
+            (Tool::SkExtension, "sk_extension"),
+            (Tool::SkExtensionPlus, "sk_extension_plus"),
         ];
         assert_eq!(
             names.len(),

@@ -11,9 +11,11 @@ use crate::ui::{kit, settings::card};
 use eframe::egui::{self, Id, Ui};
 
 /// Whether a tool writes its labels itself, so its text page is only their font (and, for a
-/// measurer, a note): a pattern's names, a wave's, a position's stats, a forecast's, a measurement.
+/// measurer, a note): a pattern's names, a wave's, a position's stats, a forecast's, a measurement, a
+/// Fibonacci tool's levels.
 fn labels_are_written_by_the_tool(caps: Caps) -> bool {
     [
+        Caps::FIB,
         Caps::PATTERN,
         Caps::WAVE,
         Caps::POSITION,

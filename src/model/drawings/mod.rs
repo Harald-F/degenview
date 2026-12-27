@@ -983,7 +983,10 @@ impl Geometry {
             | Tool::FibSpiral
             | Tool::FibSpeedArcs
             | Tool::FibWedge
-            | Tool::Pitchfan => {
+            | Tool::Pitchfan
+            | Tool::SkRetracement
+            | Tool::SkExtension
+            | Tool::SkExtensionPlus => {
                 let kind = FibKind::of_tool(tool)?;
                 Self::Fib {
                     kind,

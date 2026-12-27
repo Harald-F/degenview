@@ -32,6 +32,9 @@ mod pattern_shapes;
 #[cfg(test)]
 mod pattern_tests;
 mod shape;
+mod sk_shapes;
+#[cfg(test)]
+mod sk_tests;
 mod snap;
 mod table_shapes;
 #[cfg(test)]
@@ -2066,6 +2069,9 @@ impl DrawingLayer {
         };
         drawing.smooth_stroke();
         drawing.set_pane(proj.pane);
+        if let Some(note) = crate::model::fib::sk::first_note(tool, frame.timeframe) {
+            drawing.set_text(&note);
+        }
         if closed && let Some(Geometry::Polyline { closed, .. }) = drawing.geometry_mut() {
             *closed = true;
         }
@@ -2523,6 +2529,7 @@ impl DrawingLayer {
                             .filter(|hit| !draft && hit.id == drawing.id())
                             .map(|hit| hit.part)
                             .filter(|part| matches!(part, Part::Column(_) | Part::Row(_))),
+                        pointer: self.pointer,
                     },
                     &mut self.textures,
                     &mut plates,

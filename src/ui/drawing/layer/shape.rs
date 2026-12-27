@@ -10,11 +10,12 @@ use super::gann_shapes;
 use super::line_shapes;
 use super::note_shapes;
 use super::pattern_shapes;
+use super::sk_shapes;
 use super::table_shapes;
 use super::volume_shapes;
 use crate::model::chart::kind::{LineDash, Rgba};
 use crate::model::drawings::style::{DrawingStyle, LineEnd, MiddleLine};
-use crate::model::{ArrowDirection, Drawing, Geometry};
+use crate::model::{ArrowDirection, Drawing, Geometry, ToolGroup};
 use crate::ui::chart::series;
 use crate::ui::drawing::geometry as geo;
 use eframe::egui::{self, Mesh, Pos2, Rect, Vec2, pos2};
@@ -359,6 +360,8 @@ pub(super) struct Screen {
     pub arrow: Option<(Pos2, Pos2)>,
     pub text: Option<TextPlace>,
     pub handles: Vec<HandleSpot>,
+    /// The helpers, names and notes of an SK tool.
+    pub sk: Option<Box<sk_shapes::Extras>>,
     pub bounds: Rect,
 }
 
@@ -405,6 +408,7 @@ impl Screen {
             arrow: None,
             text: None,
             handles: Vec::new(),
+            sk: None,
             bounds: Rect::NOTHING,
         }
     }
@@ -938,6 +942,9 @@ fn shape(
         Geometry::Card { card, .. } => return note_shapes::card(card, style, proj, &anchors),
         Geometry::Annotation { .. } | Geometry::Leader { .. } | Geometry::Signpost { .. } => {
             return note_shapes::project(geometry, style, text, proj, &anchors);
+        }
+        Geometry::Fib { kind, points } if kind.tool().spec().group == ToolGroup::Sk => {
+            return sk_shapes::project(*kind, points, style, text, proj, &anchors);
         }
         Geometry::Fib { .. } => return fib_shapes::project(geometry, style, proj, anchors),
         Geometry::Gann { .. } => return gann_shapes::project(geometry, style, proj, anchors),

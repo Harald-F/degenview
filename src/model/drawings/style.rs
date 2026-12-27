@@ -754,7 +754,10 @@ impl DrawingStyle {
         if color == self.stroke.color {
             return;
         }
-        let one_color = caps.has(Caps::WAVE) || !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX);
+        // An SK tool's note is in the colour of its lines.
+        let sk_note = caps.has(Caps::FIB) && caps.has(Caps::TEXT);
+        let one_color =
+            sk_note || caps.has(Caps::WAVE) || !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX);
         if one_color {
             // A text unlike the symbol has its own colour, whoever gave it: remembered before the
             // symbol can pass through that colour and take the text along.

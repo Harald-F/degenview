@@ -154,6 +154,9 @@ pub enum Icon {
     GannSquareFixed,
     GannSquare,
     GannFan,
+    SkRetracement,
+    SkExtension,
+    SkExtensionPlus,
     Paintbrush,
     SunMaxFill,
     MoonFill,
@@ -1544,6 +1547,37 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             circle(p(11.2, 3.6), 1.2, true);
             circle(p(12.6, 11.4), 1.2, true);
         }
+        Icon::SkRetracement => {
+            // A swing and the box it comes back to.
+            line(&[p(2.4, 13.0), p(6.4, 3.0)]);
+            line(&[
+                p(6.4, 7.6),
+                p(13.6, 7.6),
+                p(13.6, 11.2),
+                p(6.4, 11.2),
+                p(6.4, 7.6),
+            ]);
+            circle(p(2.4, 13.0), 1.4, true);
+            circle(p(6.4, 3.0), 1.4, true);
+        }
+        Icon::SkExtension | Icon::SkExtensionPlus => {
+            // A swing, its pullback, and the box it is aimed at; the plus has the pullback's too.
+            line(&[p(2.0, 13.6), p(4.8, 7.6), p(7.0, 10.8), p(9.6, 4.0)]);
+            line(&[
+                p(8.0, 2.4),
+                p(14.0, 2.4),
+                p(14.0, 5.6),
+                p(8.0, 5.6),
+                p(8.0, 2.4),
+            ]);
+            circle(p(2.0, 13.6), 1.3, true);
+            circle(p(4.8, 7.6), 1.3, true);
+            circle(p(7.0, 10.8), 1.3, true);
+            if icon == Icon::SkExtensionPlus {
+                line(&[p(9.6, 11.4), p(14.0, 11.4)]);
+                line(&[p(11.8, 9.2), p(11.8, 13.6)]);
+            }
+        }
         Icon::GannBox => {
             // A box divided in both directions, with a corner ray.
             let faint = Stroke::new(stroke.width, color.gamma_multiply(0.5));
@@ -2922,6 +2956,9 @@ mod tests {
             GannSquareFixed,
             GannSquare,
             GannFan,
+            SkRetracement,
+            SkExtension,
+            SkExtensionPlus,
             Paintbrush,
             SunMaxFill,
             MoonFill,

@@ -7,6 +7,7 @@
 //! in the projection (`ui::drawing::geometry::fib`), and only their ratios live here. Pure: no egui types.
 
 pub mod gann;
+pub mod sk;
 pub mod style;
 
 use crate::i18n::{Marked, tr_noop};
@@ -42,6 +43,12 @@ pub enum FibKind {
     Wedge,
     /// Rays from the first anchor through ratios of the span between the other two.
     Pitchfan,
+    /// A retracement whose box runs until the price breaks out (see [`sk`]).
+    SkRetracement,
+    /// An extension whose box runs from the breakout to the correction.
+    SkExtension,
+    /// That extension over the retracement of its first move.
+    SkExtensionPlus,
 }
 
 /// The controls a Fibonacci or Gann tool really has. A control a tool lacks is neither in its
@@ -119,7 +126,7 @@ impl Features {
 
 impl FibKind {
     #[cfg(test)]
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 14] = [
         Self::Retracement,
         Self::Extension,
         Self::Channel,
@@ -131,6 +138,9 @@ impl FibKind {
         Self::SpeedArcs,
         Self::Wedge,
         Self::Pitchfan,
+        Self::SkRetracement,
+        Self::SkExtension,
+        Self::SkExtensionPlus,
     ];
 
     pub const fn tool(self) -> Tool {
@@ -146,6 +156,9 @@ impl FibKind {
             Self::SpeedArcs => Tool::FibSpeedArcs,
             Self::Wedge => Tool::FibWedge,
             Self::Pitchfan => Tool::Pitchfan,
+            Self::SkRetracement => Tool::SkRetracement,
+            Self::SkExtension => Tool::SkExtension,
+            Self::SkExtensionPlus => Tool::SkExtensionPlus,
         }
     }
 
@@ -162,6 +175,9 @@ impl FibKind {
             Tool::FibSpeedArcs => Some(Self::SpeedArcs),
             Tool::FibWedge => Some(Self::Wedge),
             Tool::Pitchfan => Some(Self::Pitchfan),
+            Tool::SkRetracement => Some(Self::SkRetracement),
+            Tool::SkExtension => Some(Self::SkExtension),
+            Tool::SkExtensionPlus => Some(Self::SkExtensionPlus),
             _ => None,
         }
     }
@@ -174,8 +190,15 @@ impl FibKind {
             | Self::SpeedFan
             | Self::Circles
             | Self::Spiral
-            | Self::SpeedArcs => 2,
-            Self::Extension | Self::Channel | Self::TrendTime | Self::Wedge | Self::Pitchfan => 3,
+            | Self::SpeedArcs
+            | Self::SkRetracement => 2,
+            Self::Extension
+            | Self::Channel
+            | Self::TrendTime
+            | Self::Wedge
+            | Self::Pitchfan
+            | Self::SkExtension
+            | Self::SkExtensionPlus => 3,
         }
     }
 
@@ -257,6 +280,23 @@ impl FibKind {
                 lists: [tr_noop!("Levels"), Marked::EMPTY, Marked::EMPTY],
                 ..none
             },
+            Self::SkRetracement | Self::SkExtension | Self::SkExtensionPlus => Features {
+                // An extension's moves are the drawing; the retracement's is a helper line.
+                trend_line: matches!(self, Self::SkRetracement),
+                prices: true,
+                percent: true,
+                labels: true,
+                lists: match self {
+                    // Two boxes, two lists, under the names of the tools they come from.
+                    Self::SkExtensionPlus => [
+                        Marked::new("SK Extension"),
+                        Marked::new("SK Retracement"),
+                        Marked::EMPTY,
+                    ],
+                    _ => [tr_noop!("Levels"), Marked::EMPTY, Marked::EMPTY],
+                },
+                ..none
+            },
         }
     }
 }
@@ -326,6 +366,7 @@ pub fn level_label(ratio: f64, percent: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::ToolGroup;
 
     #[test]
     fn every_kind_is_one_tool_with_its_anchors() {
@@ -435,7 +476,9 @@ mod tests {
                 kind,
                 FibKind::Retracement | FibKind::Extension | FibKind::Channel
             );
-            assert_eq!(features.prices, on_the_price_axis, "{kind:?}");
+            // An SK tool's levels have prices too, and end where its box does.
+            let boxed = kind.tool().spec().group == ToolGroup::Sk;
+            assert_eq!(features.prices, on_the_price_axis || boxed, "{kind:?}");
             assert_eq!(features.extend, on_the_price_axis, "{kind:?}");
         }
     }

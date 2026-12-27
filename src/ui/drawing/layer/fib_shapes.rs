@@ -83,6 +83,8 @@ pub(super) fn project(
         FibKind::SpeedArcs => speed_arcs(style, &fib, proj, &anchors),
         FibKind::Wedge => wedge(style, &fib, proj, &anchors),
         FibKind::Pitchfan => pitchfan(style, &fib, proj, &anchors),
+        // These have a text and shapes of their own: `sk_shapes`.
+        FibKind::SkRetracement | FibKind::SkExtension | FibKind::SkExtensionPlus => return None,
     };
     screen.finish(style.stroke.width / 2.0 + 8.0)
 }
@@ -109,7 +111,12 @@ pub(super) fn styled(path: Vec<Pos2>, level: &FibLevel, color: Rgba) -> Styled {
 
 /// What a level's label says: its ratio, its price, or both (`0.618 (123.4)`), as the style asks;
 /// `None` when it asks for neither.
-fn label_text(proj: &Projection, fib: &FibStyle, ratio: f64, price: Option<f64>) -> Option<String> {
+pub(super) fn label_text(
+    proj: &Projection,
+    fib: &FibStyle,
+    ratio: f64,
+    price: Option<f64>,
+) -> Option<String> {
     let value = fib
         .show_labels
         .then(|| fib::level_label(ratio, fib.as_percent));
@@ -266,7 +273,7 @@ fn level_span(style: &DrawingStyle, plot: Rect, anchors: &[Pos2]) -> (f32, f32) 
 }
 
 /// The rectangle between two horizontal levels over `span`, cut to the plot, as a fill band.
-fn band_between(
+pub(super) fn band_between(
     plot: Rect,
     span: (f32, f32),
     ys: (f32, f32),
